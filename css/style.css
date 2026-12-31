@@ -20,6 +20,7 @@ main{position:fixed;inset:0 0 var(--nav);overflow-y:auto;overscroll-behavior:con
 #nav [aria-current] svg{stroke-width:2.3}
 svg.i{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;width:24px;height:24px;display:block}
 .btn{min-height:50px;padding:8px 20px;border-radius:16px;border:1.5px solid var(--encre);background:none;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;line-height:1.2}
+a.btn{color:inherit;text-decoration:none}
 .btn.plein{background:var(--encre);color:var(--blanc)}
 .entre>.btn{flex:none}.btn.petit{min-height:44px;padding:6px 14px;border-radius:14px;font-size:15px}
 .btn.icone{width:50px;padding:0;flex:none}

@@ -7,7 +7,7 @@ Une garde-robe sur iPhone qui prépare les tenues de la semaine avec les vêteme
 2. Toucher Partager, puis « Sur l'écran d'accueil ».
 
 ## Vie privée
-Photos et réglages restent sur le téléphone. Seule la position arrondie est envoyée à Open-Meteo, si la météo est activée. Pense à exporter une sauvegarde : iOS peut effacer les données d'un site quand la place manque.
+Photos et réglages restent sur le téléphone. Seule la position arrondie est envoyée à Open-Meteo, si la météo est activée. « Trouver la photo officielle » ouvre Google Images avec les mots de la recherche ; la photo du vêtement n'est pas envoyée. Pense à exporter une sauvegarde : iOS peut effacer les données d'un site quand la place manque.
 
 ## Développer
 Aucune compilation : ce sont des fichiers statiques. `npx http-server .` pour lancer, `npm test` pour vérifier le moteur de tenues.
