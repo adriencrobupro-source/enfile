@@ -1,7 +1,7 @@
 // Stockage local (IndexedDB) : rien ne quitte le téléphone.
 let base;
 const ouvrir = () => base || (base = new Promise((ok, ko) => {
-  const r = indexedDB.open('app-clothes', 1);
+  const r = indexedDB.open('app-clothes', 1) /* premier nom de l'appli, gardé pour ne pas perdre les données */;
   r.onupgradeneeded = () => { r.result.createObjectStore('vetements', { keyPath: 'id' }); r.result.createObjectStore('plans', { keyPath: 'date' }); r.result.createObjectStore('divers'); };
   r.onsuccess = () => ok(r.result);
   r.onerror = () => { base = null; ko(r.error); };

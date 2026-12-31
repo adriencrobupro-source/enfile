@@ -285,7 +285,7 @@ function preparerTrace() {
 const en64 = (b) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(r.error); r.readAsDataURL(b); });
 async function exporter() {
   const vetements = await Promise.all(E.items.map(async (i) => ({ ...i, image: await en64(i.image) })));
-  const f = new File([JSON.stringify({ appli: 'app-clothes', version: 1, date: auj(), vetements, plans: Object.values(E.plans), refus: [...E.refus], reglages: E.r })], `app-clothes-${auj()}.json`, { type: 'application/json' });
+  const f = new File([JSON.stringify({ appli: 'enfile', version: 1, date: auj(), vetements, plans: Object.values(E.plans), refus: [...E.refus], reglages: E.r })], `enfile-${auj()}.json`, { type: 'application/json' });
   await livrer(f);
   E.r.sauvegarde = auj(); await db.ecrire('reglages', E.r);
 }
@@ -298,13 +298,13 @@ async function importer(f) {
   let d;
   try {
     d = JSON.parse(await f.text());
-    if (d.appli !== 'app-clothes' || !Array.isArray(d.vetements)) throw new Error('format');
+    if (!['enfile', 'app-clothes'].includes(d.appli) || !Array.isArray(d.vetements)) throw new Error('format');
     d.vetements = await Promise.all(d.vetements.map(async (v) => {
       if (!v.id || !TYPES[v.type] || !/^data:image\/(png|jpeg|webp);base64,/.test(v.image)) throw new Error('vêtement');
       const n = (x) => Math.max(0, Number(x) || 0);
       return { ...v, id: String(v.id), couleur: parNom(v.couleur).nom, hex: /^#[0-9a-f]{6}$/i.test(v.hex) ? v.hex : parNom(v.couleur).hex, style: [0, 1, 2].includes(v.style) ? v.style : 1, ports: n(v.ports), total: n(v.total), refuse: n(v.refuse), propre: v.propre !== false, image: await (await fetch(v.image)).blob() };
     }));
-  } catch (e) { return rate(e, 'Ce fichier n’est pas une sauvegarde App Clothes.'); }
+  } catch (e) { return rate(e, 'Ce fichier n’est pas une sauvegarde Enfile.'); }
   if (!await confirmer('Importer la sauvegarde ?', `Elle contient ${accord(d.vetements.length, 'vêtement')} et remplace tout ce qui est sur ce téléphone.`, 'Remplacer')) return;
   const plans = (d.plans || []).filter((p) => /^\d{4}-\d\d-\d\d$/.test(p?.date));
   await db.remplacer({ vetements: d.vetements, plans, divers: { reglages: { ...DEFAUT, ...d.reglages }, refus: d.refus || [] } });

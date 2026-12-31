@@ -16,7 +16,7 @@ export function moteur() {
 // Au tout premier usage, le service worker ne contrôle pas encore la page : on range les fichiers nous-mêmes.
 async function garderHorsLigne() {
   try {
-    const c = await caches.open('app-clothes-modele-v1');
+    const c = await caches.open('enfile-modele-v1');
     for (const f of ['vendor/ort.wasm.min.mjs', 'vendor/ort-wasm-simd-threaded.mjs', 'vendor/ort-wasm-simd-threaded.wasm', 'models/u2netp.onnx']) {
       const u = new URL('../' + f, import.meta.url).href;
       if (!await c.match(u)) await c.add(u);
