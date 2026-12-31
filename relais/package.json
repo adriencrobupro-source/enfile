@@ -1,0 +1,13 @@
+{
+  "name": "enfile-relais",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
+  "devDependencies": { "wrangler": "^4.0.0" },
+  "cloudflare": {
+    "bindings": {
+      "CLE_SERPAPI": { "description": "Ta clé [SerpApi](https://serpapi.com/manage-api-key), à copier depuis ton compte." },
+      "ORIGINES": { "description": "Adresse du site Enfile. Laisse la valeur proposée." }
+    }
+  }
+}

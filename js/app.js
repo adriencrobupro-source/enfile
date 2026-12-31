@@ -2,6 +2,7 @@ import * as db from './db.js';
 import { TYPES, slotDe, seuilDe, aLaver, generer, planifier, signature, titre } from './outfit.js';
 import { COULEURS, nommer, parNom, fondu } from './colors.js';
 import * as cut from './cutout.js';
+import * as off from './officielle.js';
 import { previsions, chercherVille, maPosition } from './weather.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -202,13 +203,49 @@ function fiche(i) {
     <p>${i.propre ? (i.ports ? `${accord(i.ports, 'port')} depuis le dernier lavage.` : 'Propre.') : 'Au linge sale.'} ${s ? `Lavage conseillé après ${accord(s, 'port')}.` : ''}</p>
     ${i.propre ? `<button class="btn plein" data-a="salir" data-id="${esc(i.id)}">Mettre au sale</button>` : `<button class="btn plein" data-a="propre" data-id="${esc(i.id)}">Il est propre</button>`}
     <button class="btn" data-a="officielle" data-id="${esc(i.id)}">${i.officielle ? 'Changer la photo officielle' : 'Trouver la photo officielle'}</button>
+    ${i.perso ? `<button class="btn" data-a="remettre" data-id="${esc(i.id)}">Remettre ma photo</button>` : ''}
     <div class="rang"><button class="btn long" data-a="modifier" data-id="${esc(i.id)}">Modifier</button><button class="btn long" data-a="vendre" data-id="${esc(i.id)}">Vendre</button></div>
     <button class="lien" data-a="supprimer" data-id="${esc(i.id)}">Supprimer</button></div>`);
 }
 const recherche = (q) => 'https://www.google.com/search?' + new URLSearchParams({ udm: 2, q });
-function officielle(i) {
-  const q = [i.marque, titre(i).toLowerCase()].filter(Boolean).join(' ');
-  ouvrir(`${tete('Photo officielle')}<div class="pile">
+const motsDe = (i) => [i.marque, titre(i).toLowerCase(), i.detail].filter(Boolean).join(' ');
+/* Recherche automatique : l'appli compare les photos trouvées à celle du vêtement et propose la plus proche. */
+const PANNES = { quota: 'Les recherches gratuites du mois sont épuisées.', cle: 'La recherche automatique est en panne.', panne: 'La recherche automatique ne répond pas.' };
+async function chercherSeul(i) {
+  E.off?.stop.abort();
+  const o = E.off = { id: i.id, stop: new AbortController(), liste: null, choix: 0 }, sg = o.stop.signal, la = () => E.off === o && !sg.aborted;
+  dessinerOff();
+  try {
+    const trouve = await off.chercher(motsDe(i), sg);
+    if (!la()) return;
+    o.etape = 'Je compare avec ta photo…'; dessinerOff();
+    const l = await off.ouvrables(await off.classer(i.perso || i.image, trouve, i.marque, sg), 5, sg);
+    if (!la()) return;
+    o.liste = l.map((p) => ({ ...p, url: URL.createObjectURL(p.blob) }));
+    dessinerOff();
+  } catch (e) {
+    if (!la()) return;
+    console.error(e); fermerOff(); officielle(i, PANNES[e.code] || 'La recherche automatique demande une connexion.');
+  }
+}
+function fermerOff() { const o = E.off; if (!o) return; E.off = null; o.stop.abort(); o.liste?.forEach((p) => URL.revokeObjectURL(p.url)); }
+function dessinerOff() {
+  const o = E.off, i = item(o.id), l = o.liste, p = l?.[o.choix];
+  const precise = `<form class="rang" data-precise><input class="champ long" name="d" value="${esc(i.detail)}" placeholder="Modèle, logo, motif" aria-label="Préciser le modèle, le logo ou le motif" autocomplete="off" maxlength="60" enterkeyhint="search"><button class="btn petit">Rechercher</button></form>`;
+  const perso = `<figure><div class="cadre"><img src="${img(i)}" alt=""></div><figcaption>Ta photo</figcaption></figure>`;
+  const y = feuille.scrollTop;
+  ouvrir(tete(!l ? 'Je cherche…' : !p ? 'Rien trouvé' : p.note < 0.35 ? 'C’est bien lui ?' : 'Peut-être lui ?') + (!l
+    ? `<div class="pile"><div class="compare">${perso}<figure><div class="cadre"><p class="centre" role="status">${o.etape || 'Je cherche la photo officielle…'}</p></div></figure></div><button class="btn" data-a="fermer">Garder ma photo</button></div>`
+    : !p ? `<div class="pile"><p>Aucune photo utilisable pour « ${esc(motsDe(i))} ». Ajoute une précision.</p>${precise}<button class="lien" data-a="alamain" data-id="${esc(i.id)}">Chercher moi-même</button><button class="btn" data-a="fermer">Garder ma photo</button></div>`
+    : `<div class="pile"><div class="compare">${perso}<figure><div class="cadre"><img src="${p.url}" alt="${esc(p.titre)}"></div><figcaption>${esc(p.source || p.site)}</figcaption></figure></div>
+      ${l.length > 1 ? `<div class="autres">${l.map((x, n) => `<button data-a="offchoix" data-n="${n}" aria-pressed="${n === o.choix}" aria-label="Photo ${n + 1}, ${esc(x.source || x.site)}"><img src="${x.url}" alt=""></button>`).join('')}</div>` : ''}
+      <button class="btn plein" data-a="offoui">Utiliser cette photo</button><button class="btn" data-a="fermer">Garder ma photo</button>
+      <p class="doux">Ce n’est pas le bon modèle ? Précise-le.</p>${precise}<button class="lien" data-a="alamain" data-id="${esc(i.id)}">Chercher moi-même</button></div>`));
+  if (l) feuille.scrollTop = y;
+}
+function officielle(i, note = '') {
+  const q = motsDe(i);
+  ouvrir(`${tete('Photo officielle')}<div class="pile">${note ? `<p class="avis">${esc(note)} Tu peux la chercher toi-même.</p>` : ''}
     <div><label class="l" for="recherche">Que chercher ?</label><input class="champ" id="recherche" value="${esc(q)}" autocomplete="off" maxlength="120" enterkeyhint="done"></div>
     <p class="doux">Ajoute ce qui le rend unique : nom du modèle, logo, motif.${i.marque ? '' : ' La marque aide beaucoup.'}</p>
     <a class="btn plein" id="chercher" href="${esc(recherche(q))}" target="_blank" rel="noopener noreferrer">Chercher sur Google Images</a>
@@ -224,7 +261,7 @@ function reglages() {
     <fieldset><legend>Conseiller un lavage après</legend>${Object.entries(TYPES).filter(([, t]) => t.seuil).map(([k, t]) => `<div class="pas"><span>${t.nom}</span><button data-a="seuil" data-t="${k}" data-n="-1" aria-label="Moins, ${t.nom}">−</button><span>${r.seuils[k] ?? t.seuil}</span><button data-a="seuil" data-t="${k}" data-n="1" aria-label="Plus, ${t.nom}">+</button></div>`).join('')}</fieldset>
     ${APERCU ? '' : `<fieldset><legend>Sauvegarde</legend><div class="rang"><button class="btn long" data-a="exporter">Exporter</button><button class="btn long" data-a="importer">Importer</button></div><p class="doux" style="margin-top:8px">${r.sauvegarde ? 'Dernière sauvegarde : ' + dateDe(r.sauvegarde).toLocaleDateString('fr-FR') + '.' : 'Aucune sauvegarde pour l’instant.'} Tes vêtements ne sont que sur ce téléphone.</p></fieldset>`}
     ${E.refus.size ? `<button class="btn" data-a="oublier">Oublier mes ${accord(E.refus.size, 'refus').replace(/refuss/, 'refus')}</button>` : ''}
-    <p class="doux">Météo : <a href="https://open-meteo.com/" style="color:inherit">Open-Meteo.com</a> (CC BY 4.0). Découpage : U²-Net, ONNX Runtime. Polices : Grandstander et Outfit.</p></div>`);
+    <p class="doux">Météo : <a href="https://open-meteo.com/" style="color:inherit">Open-Meteo.com</a> (CC BY 4.0). Découpage : U²-Net, ONNX Runtime.${off.AUTO ? ' Photos officielles : seuls les mots de la recherche (marque, type, couleur) sont envoyés, à SerpApi.' : ''} Polices : Grandstander et Outfit.</p></div>`);
 }
 const confirmer = (t, txt, bouton) => new Promise((ok) => {
   ouvrir(`${tete(t)}<div class="pile"><p>${esc(txt)}</p><button class="btn plein" data-c>${esc(bouton)}</button><button class="btn" data-a="fermer">Annuler</button></div>`);
@@ -297,7 +334,7 @@ function preparerTrace() {
 /* ---------- Sauvegarde ---------- */
 const en64 = (b) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(r.error); r.readAsDataURL(b); });
 async function exporter() {
-  const vetements = await Promise.all(E.items.map(async (i) => ({ ...i, image: await en64(i.image) })));
+  const vetements = await Promise.all(E.items.map(async (i) => ({ ...i, image: await en64(i.image), ...(i.perso ? { perso: await en64(i.perso) } : {}) })));
   const f = new File([JSON.stringify({ appli: 'enfile', version: 1, date: auj(), vetements, plans: Object.values(E.plans), refus: [...E.refus], reglages: E.r })], `enfile-${auj()}.json`, { type: 'application/json' });
   await livrer(f);
   E.r.sauvegarde = auj(); await db.ecrire('reglages', E.r);
@@ -307,15 +344,17 @@ async function livrer(f, texte) {
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f), download: f.name });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
 }
+const IMAGE = /^data:image\/(png|jpeg|webp);base64,/;
 async function importer(f) {
   let d;
   try {
     d = JSON.parse(await f.text());
     if (!['enfile', 'app-clothes'].includes(d.appli) || !Array.isArray(d.vetements)) throw new Error('format');
     d.vetements = await Promise.all(d.vetements.map(async (v) => {
-      if (!v.id || !TYPES[v.type] || !/^data:image\/(png|jpeg|webp);base64,/.test(v.image)) throw new Error('vêtement');
+      if (!v.id || !TYPES[v.type] || !IMAGE.test(v.image)) throw new Error('vêtement');
       const n = (x) => Math.max(0, Number(x) || 0);
-      return { ...v, id: String(v.id), couleur: parNom(v.couleur).nom, hex: /^#[0-9a-f]{6}$/i.test(v.hex) ? v.hex : parNom(v.couleur).hex, style: [0, 1, 2].includes(v.style) ? v.style : 1, ports: n(v.ports), total: n(v.total), refuse: n(v.refuse), propre: v.propre !== false, image: await (await fetch(v.image)).blob() };
+      const perso = IMAGE.test(v.perso) ? await (await fetch(v.perso)).blob() : undefined;
+      return { ...v, perso, id: String(v.id), couleur: parNom(v.couleur).nom, hex: /^#[0-9a-f]{6}$/i.test(v.hex) ? v.hex : parNom(v.couleur).hex, style: [0, 1, 2].includes(v.style) ? v.style : 1, ports: n(v.ports), total: n(v.total), refuse: n(v.refuse), propre: v.propre !== false, image: await (await fetch(v.image)).blob() };
     }));
   } catch (e) { return rate(e, 'Ce fichier n’est pas une sauvegarde Enfile.'); }
   if (!await confirmer('Importer la sauvegarde ?', `Elle contient ${accord(d.vetements.length, 'vêtement')} et remplace tout ce qui est sur ce téléphone.`, 'Remplacer')) return;
@@ -345,15 +384,30 @@ const A = {
   slot(b) { E.filtre.slot = b.s; dessiner(true); }, etat(b) { E.filtre.etat = b.e; dessiner(true); },
   fiche(b) { fiche(item(b.id)); }, fermer, reglages,
   async supprimer(b) { const i = item(b.id); if (!await confirmer('Supprimer ce vêtement ?', `${titre(i)} sera effacé de ton téléphone.`, 'Supprimer')) return; E.items = E.items.filter((x) => x !== i); await db.oter('vetements', i.id); await purger([i.id]); await apres(); },
-  officielle(b) { officielle(item(b.id)); },
+  officielle(b) { const i = item(b.id); if (off.AUTO) chercherSeul(i); else officielle(i); },
+  alamain(b) { fermerOff(); officielle(item(b.id)); },
+  offchoix(b) { E.off.choix = +b.n; dessinerOff(); },
+  async offoui() {
+    const o = E.off, i = item(o.id), b = $('[data-a=offoui]');
+    b.disabled = true; b.textContent = 'Découpage en cours…';
+    await new Promise((r) => setTimeout(r, 60));
+    let image;
+    try { image = await off.decouper(o.liste[o.choix].blob); } catch (e) { b.disabled = false; b.textContent = 'Utiliser cette photo'; return rate(e, 'Cette photo ne se découpe pas. Essaie-en une autre.'); }
+    const n = { ...i, perso: i.perso || (i.officielle ? undefined : i.image), image, officielle: true };
+    delete n.exemple;
+    await garde(n); E.items = E.items.map((x) => (x.id === n.id ? n : x));
+    if (E.off === o) fermer();
+    dessiner(true); toast('Photo officielle enregistrée.');
+  },
+  async remettre(b) { const i = item(b.id); i.image = i.perso; i.officielle = false; delete i.perso; await garde(i); fermer(); dessiner(true); toast('Ta photo est de retour.'); },
   choisirofficielle(b) { E.officiellePour = b.id; $('#photo').value = ''; $('#photo').click(); },
   modifier(b) { const i = item(b.id); fermer(); libere(E.ajout); E.ajout = { ...i, auTravail: i.travail, travail: false, choisie: true, photo: null, brut: null, apercu: URL.createObjectURL(i.image), pinceau: 'efface', rayon: 34 }; E.onglet = 'ajouter'; dessiner(); },
   async vendre(b) {
     const i = item(b.id), txt = `${titre(i)}${i.marque ? ' ' + i.marque : ''}${i.taille ? ', taille ' + i.taille : ''}. ${i.total ? 'Porté ' + accord(i.total, 'fois').replace('foiss', 'fois') + '.' : 'Jamais porté.'} Très bon état.`;
-    ouvrir(`${tete('Préparer l’annonce')}<div class="pile"><p>Relis le texte, copie-le, puis colle-le dans Vinted ou ailleurs.</p><textarea class="champ" id="annonce" aria-label="Texte de l’annonce" rows="4" style="padding:12px 14px;height:auto">${esc(txt)}</textarea><div class="rang"><button class="btn plein long" data-a="copier">Copier le texte</button>${i.officielle ? '' : `<button class="btn long" data-a="partager" data-id="${esc(i.id)}">Enregistrer la photo</button>`}</div>${i.officielle ? '<p class="doux">La photo d’Enfile appartient à la marque. Pour l’annonce, prends une vraie photo de ton vêtement.</p>' : ''}${aVendre(i) ? `<button class="lien" data-a="garder" data-id="${esc(i.id)}">Je le garde</button>` : ''}</div>`);
+    ouvrir(`${tete('Préparer l’annonce')}<div class="pile"><p>Relis le texte, copie-le, puis colle-le dans Vinted ou ailleurs.</p><textarea class="champ" id="annonce" aria-label="Texte de l’annonce" rows="4" style="padding:12px 14px;height:auto">${esc(txt)}</textarea><div class="rang"><button class="btn plein long" data-a="copier">Copier le texte</button>${i.officielle && !i.perso ? '' : `<button class="btn long" data-a="partager" data-id="${esc(i.id)}">Enregistrer la photo</button>`}</div>${i.officielle && i.perso ? '<p class="doux">C’est ta propre photo qui sera enregistrée, pas celle de la marque.</p>' : i.officielle ? '<p class="doux">La photo d’Enfile appartient à la marque. Pour l’annonce, prends une vraie photo de ton vêtement.</p>' : ''}${aVendre(i) ? `<button class="lien" data-a="garder" data-id="${esc(i.id)}">Je le garde</button>` : ''}</div>`);
   },
   async copier() { const t = $('#annonce'); try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand('copy'); } fermer(); toast('Texte copié.'); },
-  async partager(b) { const i = item(b.id); await livrer(new File([i.image], `${i.type}-${i.couleur}.png`.replace(/ /g, '-'), { type: 'image/png' })); },
+  async partager(b) { const i = item(b.id); await livrer(new File([i.perso || i.image], `${i.type}-${i.couleur}.png`.replace(/ /g, '-'), { type: 'image/png' })); },
   async garder(b) { const i = item(b.id); i.garder = true; await garde(i); fermer(); dessiner(true); },
   photo() { E.officiellePour = null; $('#photo').value = ''; $('#photo').click(); },
   type(b) { lireChamps(); const a = E.ajout; a.type = b.t; a.style = TYPES[b.t].style; a.auTravail = TYPES[b.t].travail; dessiner(true); },
@@ -373,11 +427,14 @@ const A = {
     const vieux = a.id && item(a.id);
     const i = { ports: 0, total: 0, refuse: 0, propre: true, cree: Date.now(), ...(vieux || {}), id: a.id || crypto.randomUUID(), type: a.type, couleur: a.couleur, hex: a.hex, marque: a.marque, taille: a.taille, style: a.style, travail: a.auTravail, officielle: !!a.officielle, image: a.image };
     delete i.exemple;
+    if (!i.officielle) delete i.perso; else if (vieux && !vieux.officielle) i.perso = vieux.image;
     await garde(i);
     E.items = vieux ? E.items.map((x) => (x === vieux ? i : x)) : [...E.items, i];
     libere(a); E.ajout = null; navigator.storage?.persist?.().catch(() => {});
     if (vieux) E.onglet = 'dressing';
     await apres(false); toast(vieux ? 'Modifié.' : `${titre(i)} ajouté.`);
+    // Avec une marque, la recherche a de quoi trouver le bon modèle : on propose tout de suite.
+    if (!vieux && off.AUTO && i.marque) chercherSeul(i);
   },
   async jourtravail(b) { const j = +b.j, t = E.r.travail; E.r.travail = t.includes(j) ? t.filter((x) => x !== j) : [...t, j]; await db.ecrire('reglages', E.r); const off = Object.values(E.plans).filter((p) => p.date >= auj() && p.mode === 'travail' && !p.porte && !estTravail(p.date)).map((p) => p.date); off.forEach((d) => delete E.plans[d]); if (off.length) await db.oter('plans', ...off); await apres(); const y = feuille.scrollTop; reglages(); feuille.scrollTop = y; },
   async seuil(b) { E.r.seuils[b.t] = Math.min(60, Math.max(1, (E.r.seuils[b.t] ?? TYPES[b.t].seuil) + +b.n)); await db.ecrire('reglages', E.r); const y = feuille.scrollTop; reglages(); feuille.scrollTop = y; $(`[data-a=seuil][data-t="${b.t}"][data-n="${b.n}"]`).focus({ preventScroll: true }); dessiner(true); },
@@ -402,6 +459,7 @@ async function majMeteo(force) {
 
 // Une seule action à la fois : un double appui ne compte pas deux ports.
 let occupe = false;
+feuille.addEventListener('close', () => { if (!feuille.open) fermerOff(); });
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-a]');
   if (!b) { if (e.target === feuille) fermer(); return; }
@@ -422,6 +480,12 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('input', (e) => { if (e.target.id === 'recherche') $('#chercher').href = recherche(e.target.value.trim()); });
 document.addEventListener('submit', async (e) => {
+  if (e.target.matches('[data-precise]')) {
+    e.preventDefault(); const i = item(E.off?.id); if (!i || occupe) return;
+    i.detail = e.target.d.value.trim(); document.activeElement?.blur();
+    try { await garde(i); } catch (err) { rate(err); }
+    fermerOff(); return void chercherSeul(i);
+  }
   if (!e.target.matches('[data-ville]')) return;
   e.preventDefault();
   const q = e.target.v.value.trim(); if (!q) return;

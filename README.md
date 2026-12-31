@@ -9,6 +9,9 @@ Une garde-robe sur iPhone qui prépare les tenues de la semaine avec les vêteme
 ## Vie privée
 Photos et réglages restent sur le téléphone. Seule la position arrondie est envoyée à Open-Meteo, si la météo est activée. « Trouver la photo officielle » ouvre Google Images avec les mots de la recherche ; la photo du vêtement n'est pas envoyée. Pense à exporter une sauvegarde : iOS peut effacer les données d'un site quand la place manque.
 
+## Photo officielle
+L'appli peut chercher seule la photo de boutique d'un vêtement et proposer la plus ressemblante. Il faut pour cela installer le [relais](relais/README.md) et indiquer son adresse dans `js/config.js`. Sans relais, la recherche se fait à la main sur Google Images. Le relais reçoit les mots de la recherche, jamais la photo.
+
 ## Développer
 Aucune compilation : ce sont des fichiers statiques. `npx http-server .` pour lancer, `npm test` pour vérifier le moteur de tenues.
 À chaque changement, augmenter la version `V` dans `sw.js`, sinon les téléphones gardent l'ancienne.

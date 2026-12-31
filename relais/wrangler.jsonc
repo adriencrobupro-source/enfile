@@ -1,0 +1,8 @@
+{
+  "name": "enfile-relais",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // Sites autorisés à utiliser le relais, séparés par des virgules.
+  "vars": { "ORIGINES": "https://adriencrobupro-source.github.io" }
+}
